@@ -43,6 +43,23 @@ describe("UsageLimitsPooled honest states", () => {
     expect(markup).toContain("This account has no subscription limits.");
   });
 
+  it("does not repeat an account error already included in the aggregate warning", () => {
+    const expiredLogin = "login-expired: Mistral login expired, sign in again";
+    const markup = renderToStaticMarkup(
+      <UsageLimitsPooled
+        accounts={[
+          account("vibe", { unavailable: { reason: "probeFailed", message: expiredLogin } }, "Vibe"),
+          account("other", { unavailable: { reason: "probeFailed", message: "A different account error." } }, "Other"),
+        ]}
+        notices={[`Vibe: ${expiredLogin}`]}
+        now={NOW}
+      />,
+    );
+
+    expect(markup.match(/login-expired: Mistral login expired, sign in again/g)).toHaveLength(1);
+    expect(markup).toContain("A different account error.");
+  });
+
   it("marks only the cached member and describes the unchanged pool value", () => {
     const session = { id: "session", kind: "session", label: "Session" } as const;
     const markup = renderToStaticMarkup(

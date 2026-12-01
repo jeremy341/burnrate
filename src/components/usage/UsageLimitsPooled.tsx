@@ -738,7 +738,9 @@ export function UsageLimitsPooled({
     return freshness === null ? [] : [{ account, freshness }];
   });
   const pools = collectLimitPools(allAccounts, now);
-  const accountNotices = accountLimitNotices(accounts, m);
+  const accountNotices = accountLimitNotices(accounts, m).filter(
+    ({ name, message }) => !notices.includes(`${name}: ${message}`),
+  );
   const { collapsed, setCollapsed, setAll } = useCollapsedProviders();
   // burnrate: the command palette asks for "collapse/expand all" through a window event.
   const poolIds = pools.map((pool) => pool.driver).join("\u0000");
