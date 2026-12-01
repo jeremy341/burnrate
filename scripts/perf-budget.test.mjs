@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -223,11 +224,15 @@ describe("parseArgs", () => {
 });
 
 describe("processRssMb", () => {
-  it("reads a live process working set", () => {
-    // A dedicated child keeps a real OS PID alive while PowerShell queries it. Vitest workers can
-    // report a PID that Get-Process cannot see, which made the old process.pid probe flaky.
-    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore" });
+  it("reads a live process working set", async () => {
+    // Wait for JavaScript startup before sampling RSS; spawn returns while the child is still
+    // starting, when the reported working set can be below the sanity bounds.
+    const child = spawn(process.execPath, ["-e", 'setInterval(() => {}, 1000); process.send("ready")'], {
+      stdio: ["ignore", "ignore", "ignore", "ipc"],
+    });
     try {
+      const [message] = await once(child, "message", { signal: AbortSignal.timeout(10_000) });
+      expect(message).toBe("ready");
       expect(child.pid).toBeGreaterThan(0);
       const rss = processRssMb(child.pid);
       expect(rss).toBeGreaterThan(1);
